@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Bitácora de Paros de Producción</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="tema.css" />
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-blue-500/30">
   <!-- Ingreso -->
@@ -916,6 +917,34 @@
     updateOnlineStatus();
     renderHistory();
     setTimeout(resizeFirmaCanvas, 100);
+  </script>
+  <script>
+    // Resalta los datos críticos y muestra el avance
+    (() => {
+      const form = document.getElementById('paroForm');
+      const campos = ['seccion', 'maquina', 'parte', 'folioArt', 'horaLlamado', 'horaInicio', 'horaTermino',
+        'descripcion', 'resolucion', 'recepcion', 'operador', 'rutOperador'].map(id => document.getElementById(id));
+      const checks = ['chkLimpieza', 'chkSinLubricantes', 'chkOperativa', 'chkRetiroBloqueos']
+        .map(n => form.querySelector(`input[name="${n}"]`).closest('.space-y-3 > div'));
+      const avance = document.createElement('div');
+      avance.id = 'avance';
+      form.prepend(avance);
+      function revisar() {
+        let listos = 0;
+        const marcar = (el, ok) => {
+          el.classList.toggle('crit', !ok);
+          el.classList.toggle('listo', ok);
+          if (ok) listos++;
+        };
+        campos.forEach(el => marcar(el, el.id === 'rutOperador' ? validarRutChileno(el.value) : !!el.value.trim()));
+        checks.forEach(c => marcar(c, !!c.querySelector('input[type=radio]:checked')));
+        const total = campos.length + checks.length;
+        avance.innerHTML = `Datos críticos: ${listos} de ${total}<progress max="${total}" value="${listos}"></progress>`;
+      }
+      ['input', 'change', 'reset', 'submit', 'click', 'focusout'].forEach(ev => form.addEventListener(ev, () => setTimeout(revisar)));
+      setTimeout(revisar, 200);
+      window.addEventListener('focus', revisar);
+    })();
   </script>
 </body>
 </html>
