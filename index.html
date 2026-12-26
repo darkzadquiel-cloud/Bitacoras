@@ -76,14 +76,9 @@
         <button id="btnLogout" type="button" class="px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-300 hover:bg-slate-800">
           Salir
         </button>
-        <button
-          id="btnSyncPending"
-          type="button"
-          class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-white flex items-center gap-1.5 transition"
-        >
-          <span>Sincronizar Pendientes</span>
-          <span id="pendingCount" class="px-1.5 py-0.5 rounded-full bg-white/20 text-[11px] leading-none">0</span>
-        </button>
+        <span id="pendingBox" class="hidden px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+          Por enviar: <span id="pendingCount">0</span>
+        </span>
       </div>
     </div>
 
@@ -531,6 +526,7 @@
         setStatusBadge('Online (Listo)', 'online');
         fetchCatalogosAuto();
         fetchHistorialSheets();
+        sincronizar();
       } else {
         setStatusBadge('Offline (Local)', 'offline');
       }
@@ -746,6 +742,7 @@
     function updatePendingBadge() {
       const n = state.registros.filter(r => !r.sincronizado).length;
       document.getElementById('pendingCount').textContent = n;
+      document.getElementById('pendingBox').classList.toggle('hidden', !n);
     }
 
     // Guardar Registro
@@ -838,39 +835,38 @@
       populateCascada();
       calcularIntervencion();
       clearFirmaCanvas();
-      showToast('Registro guardado localmente. Listo para sincronizar.');
+      showToast('Registro guardado. Enviando…');
+      sincronizar();
     });
 
-    // Sincronizar Pendientes (anti doble clic)
-    document.getElementById('btnSyncPending').addEventListener('click', async () => {
-      if (state.isSyncing) return;
+    // Envío automático de pendientes (sin envíos simultáneos)
+    async function sincronizar() {
+      if (state.isSyncing || !sesion || !navigator.onLine) return;
       const pendientes = state.registros.filter(r => !r.sincronizado);
-      if (!pendientes.length) return showToast('No hay registros pendientes por sincronizar.');
-      if (!navigator.onLine) return showToast('Sin conexión a internet.', 'warn');
-
-      const btn = document.getElementById('btnSyncPending');
+      if (!pendientes.length) return;
       state.isSyncing = true;
-      btn.disabled = true;
-
+      let enviado = false;
       try {
         const data = await api({ action: 'saveParos', registros: pendientes });
         if (data.ok) {
+          enviado = true;
           const ids = new Set(pendientes.map(p => p.id));
           state.registros = state.registros.map(r => ids.has(r.id) ? { ...r, sincronizado: true } : r);
           localStorage.setItem(STORAGE_KEY_REGISTROS, JSON.stringify(state.registros));
           updatePendingBadge();
           fetchHistorialSheets();
-          showToast(`Sincronizados ${pendientes.length} registro(s) con Google Sheets.`);
-        } else {
-          showToast('Error al sincronizar: ' + (data.error || 'Desconocido'), 'warn');
+          showToast(`Enviado a Google Sheets (${pendientes.length}).`);
+        } else if (data.error !== 'SESION') {
+          showToast('No se pudo enviar: ' + (data.error || 'Desconocido'), 'warn');
         }
       } catch (err) {
-        showToast('No se pudo conectar con Google Apps Script.', 'warn');
+        showToast('Sin conexión. Se enviará automáticamente.', 'warn');
       } finally {
         state.isSyncing = false;
-        btn.disabled = false;
       }
-    });
+      if (enviado) sincronizar(); // por si se guardó otro mientras se enviaba
+    }
+    setInterval(sincronizar, 60000);
 
     // Historial (visor rápido desde Google Sheets con respaldo local)
     async function fetchHistorialSheets() {
