@@ -29,6 +29,24 @@
     </div>
   </div>
 
+  <!-- Administración de usuarios -->
+  <div id="usersScreen" class="hidden fixed inset-0 z-50 bg-slate-950 overflow-y-auto p-4">
+    <div class="max-w-xl mx-auto space-y-4">
+      <div class="flex justify-between items-center">
+        <h2 class="text-lg font-bold text-white">Usuarios</h2>
+        <button id="btnCloseUsers" type="button" class="px-2 py-1 rounded-lg border border-slate-700 text-xs text-slate-200 hover:bg-slate-800">Cerrar</button>
+      </div>
+      <form id="userForm" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+        <input id="uUser" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" placeholder="Usuario (ej: jperez)" autocapitalize="none" autocomplete="off" required />
+        <input id="uName" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" placeholder="Nombre completo" autocomplete="off" required />
+        <select id="uRole" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="admin">Admin</option></select>
+        <button class="w-full rounded-lg bg-blue-600 hover:bg-blue-500 py-2 text-sm font-semibold text-white">Crear usuario</button>
+      </form>
+      <p id="userMsg" class="text-sm text-amber-300 break-words select-all" role="status"></p>
+      <div id="userList" class="space-y-2"></div>
+    </div>
+  </div>
+
   <!-- Header -->
   <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800">
     <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -52,6 +70,9 @@
         <span id="statusBadge" class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
           Online (Listo)
         </span>
+        <button id="btnUsers" type="button" class="hidden px-3 py-1.5 rounded-lg border border-blue-500 text-xs text-blue-300 hover:bg-slate-800">
+          Usuarios
+        </button>
         <button id="btnLogout" type="button" class="px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-300 hover:bg-slate-800">
           Salir
         </button>
@@ -344,6 +365,10 @@
 
     function mostrarLogin(mensaje = '') {
       $('loginScreen').classList.remove('hidden');
+      $('usersScreen').classList.add('hidden');
+      $('btnUsers').classList.add('hidden');
+      $('userList').innerHTML = '';
+      $('userMsg').textContent = '';
       $('loginForm').classList.remove('hidden');
       $('passForm').classList.add('hidden');
       $('loginError').textContent = mensaje;
@@ -374,6 +399,7 @@
       $('loginForm').reset();
       $('passForm').reset();
       $('loginScreen').classList.add('hidden');
+      $('btnUsers').classList.toggle('hidden', sesion.rol !== 'admin');
       updateOnlineStatus();
       setTimeout(resizeFirmaCanvas, 50);
     }
@@ -419,6 +445,45 @@
     $('btnLogout').addEventListener('click', () => cerrarSesion(''));
 
     const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+    // ---- Usuarios (solo admin) ----
+    async function usuarios(datos) {
+      $('userMsg').textContent = 'Procesando…';
+      try {
+        const r = await api({ action: 'usuarios', ...datos });
+        if (!r.ok) { $('userMsg').textContent = r.error || 'No se pudo completar'; return false; }
+        $('userMsg').textContent = r.clave ? `Contraseña temporal de ${datos.usuario.trim().toLowerCase()}: ${r.clave} (anótala, no se vuelve a mostrar)` : '';
+        $('userList').innerHTML = r.usuarios.map(u => `
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
+            <p class="text-sm text-white font-semibold">${esc(u.nombre)} <span class="text-slate-400 font-normal">(${esc(u.usuario)}) · ${esc(u.rol)} · ${u.activo ? 'activo' : 'desactivado'}</span></p>
+            <div class="flex flex-wrap gap-2" data-u="${esc(u.usuario)}">
+              <select class="px-2 py-1 rounded-lg border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 bg-slate-900" data-op="rol">${['tecnico', 'supervisor', 'admin'].map(x => `<option ${x === u.rol ? 'selected' : ''}>${x}</option>`).join('')}</select>
+              <button type="button" class="px-2 py-1 rounded-lg border border-slate-700 text-xs text-slate-200 hover:bg-slate-800" data-op="activar">${u.activo ? 'Desactivar' : 'Activar'}</button>
+              <button type="button" class="px-2 py-1 rounded-lg border border-slate-700 text-xs text-slate-200 hover:bg-slate-800" data-op="reset">Restablecer contraseña</button>
+            </div>
+          </div>`).join('');
+        return true;
+      } catch (err) {
+        $('userMsg').textContent = 'No se pudo conectar.';
+        return false;
+      }
+    }
+    $('btnUsers').addEventListener('click', () => { $('usersScreen').classList.remove('hidden'); usuarios({ op: 'listar' }); });
+    $('btnCloseUsers').addEventListener('click', () => $('usersScreen').classList.add('hidden'));
+    $('userForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const boton = e.target.querySelector('button');
+      boton.disabled = true;
+      if (await usuarios({ op: 'crear', usuario: $('uUser').value, nombre: $('uName').value.trim(), rol: $('uRole').value })) e.target.reset();
+      boton.disabled = false;
+    });
+    const accionUsuario = e => {
+      const el = e.target, op = el.dataset.op;
+      if (!op || (op === 'rol') !== (e.type === 'change')) return;
+      usuarios({ op, usuario: el.parentElement.dataset.u, rol: el.value });
+    };
+    $('userList').addEventListener('click', accionUsuario);
+    $('userList').addEventListener('change', accionUsuario);
 
     // Toast helper
     function showToast(msg, type = 'ok') {
@@ -845,7 +910,10 @@
     }
 
     // Init
-    if (sesion) $('loginScreen').classList.add('hidden');
+    if (sesion) {
+      $('loginScreen').classList.add('hidden');
+      $('btnUsers').classList.toggle('hidden', sesion.rol !== 'admin');
+    }
     populateCascada();
     updatePersonalDatalist();
     updatePendingBadge();
