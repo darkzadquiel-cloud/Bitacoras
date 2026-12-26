@@ -6,6 +6,9 @@
   <title>Bitácora de Paros de Producción</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="tema.css" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#001f5b" />
+  <link rel="apple-touch-icon" href="icono-180.png" />
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-blue-500/30">
   <!-- Ingreso -->
@@ -73,6 +76,9 @@
         </span>
         <button id="btnUsers" type="button" class="hidden px-3 py-1.5 rounded-lg border border-blue-500 text-xs text-blue-300 hover:bg-slate-800">
           Usuarios
+        </button>
+        <button id="btnInstall" type="button" class="hidden px-3 py-1.5 rounded-lg bg-blue-600 text-xs font-semibold text-white">
+          Instalar app
         </button>
         <button id="btnLogout" type="button" class="px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-300 hover:bg-slate-800">
           Salir
@@ -952,6 +958,23 @@
       ['input', 'change', 'reset', 'submit', 'click', 'focusout'].forEach(ev => form.addEventListener(ev, () => setTimeout(revisar)));
       setTimeout(revisar, 200);
       window.addEventListener('focus', revisar);
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+    (() => {
+      const boton = document.getElementById('btnInstall');
+      let aviso = null;
+      window.addEventListener('beforeinstallprompt', e => {
+        e.preventDefault();
+        aviso = e;
+        boton.classList.remove('hidden');
+      });
+      boton.addEventListener('click', async () => {
+        boton.classList.add('hidden');
+        await aviso.prompt();
+      });
+      window.addEventListener('appinstalled', () => boton.classList.add('hidden'));
     })();
   </script>
 </body>
