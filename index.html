@@ -563,22 +563,24 @@
     const selMaquina = document.getElementById('maquina');
     const selParte = document.getElementById('parte');
 
+    // Menús sin preselección; conserva lo elegido si el árbol se actualiza
+    function llenar(sel, valores) {
+      const actual = sel.value;
+      const unicos = [...new Set(valores)];
+      sel.innerHTML = '<option value="">Seleccionar…</option>' +
+        unicos.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+      sel.value = unicos.includes(actual) ? actual : '';
+    }
     function populateCascada() {
-      const secciones = [...new Set(state.arbol.map(i => i.seccion))];
-      selSeccion.innerHTML = secciones.map(s => `<option value="${s}">${s}</option>`).join('');
+      llenar(selSeccion, state.arbol.map(i => i.seccion));
       populateMaquinas();
     }
     function populateMaquinas() {
-      const s = selSeccion.value;
-      const maquinas = [...new Set(state.arbol.filter(i => i.seccion === s).map(i => i.maquina))];
-      selMaquina.innerHTML = maquinas.map(m => `<option value="${m}">${m}</option>`).join('');
+      llenar(selMaquina, state.arbol.filter(i => i.seccion === selSeccion.value).map(i => i.maquina));
       populatePartes();
     }
     function populatePartes() {
-      const s = selSeccion.value;
-      const m = selMaquina.value;
-      const partes = [...new Set(state.arbol.filter(i => i.seccion === s && i.maquina === m).map(i => i.parte))];
-      selParte.innerHTML = partes.map(p => `<option value="${p}">${p}</option>`).join('');
+      llenar(selParte, state.arbol.filter(i => i.seccion === selSeccion.value && i.maquina === selMaquina.value).map(i => i.parte));
     }
     selSeccion.addEventListener('change', populateMaquinas);
     selMaquina.addEventListener('change', populatePartes);
@@ -749,6 +751,12 @@
     // Guardar Registro
     document.getElementById('paroForm').addEventListener('submit', e => {
       e.preventDefault();
+
+      const vacio = [selSeccion, selMaquina, selParte].find(el => !el.value);
+      if (vacio) {
+        vacio.focus();
+        return showToast('Selecciona Sección, Máquina y Parte.', 'warn');
+      }
 
       const folioArt = document.getElementById('folioArt').value.trim();
       if (!folioArt) {
