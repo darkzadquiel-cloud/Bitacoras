@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bitácora de Paros de Producción</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-blue-500/30">
+  <!-- Ingreso -->
+  <div id="loginScreen" class="fixed inset-0 z-[60] bg-slate-950 overflow-y-auto flex items-start sm:items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+      <div class="bg-white rounded-xl p-2 flex justify-center">
+        <img src="SW_LOGO_2COL.png" alt="Smurfit Westrock" class="h-20 w-auto object-contain" />
+      </div>
+      <h2 class="text-center text-lg font-bold text-white">Bitácora de Paros</h2>
+      <form id="loginForm" class="space-y-3">
+        <input id="loginUser" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-base text-white" placeholder="Usuario" autocomplete="username" autocapitalize="none" required />
+        <input id="loginPass" type="password" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-base text-white" placeholder="Contraseña" autocomplete="current-password" required />
+        <button class="w-full rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 py-2.5 font-semibold text-white">Ingresar</button>
+      </form>
+      <form id="passForm" class="space-y-3 hidden">
+        <p class="text-sm text-slate-300">Tu contraseña es temporal. Crea una nueva (mínimo 8 caracteres).</p>
+        <input id="newPass" type="password" minlength="8" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-base text-white" placeholder="Nueva contraseña" autocomplete="new-password" required />
+        <input id="newPass2" type="password" minlength="8" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-base text-white" placeholder="Repite la contraseña" autocomplete="new-password" required />
+        <button class="w-full rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 py-2.5 font-semibold text-white">Guardar contraseña</button>
+      </form>
+      <p id="loginError" class="text-sm text-rose-300 text-center" role="alert"></p>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white rounded-lg px-2.5 py-1 flex items-center justify-center shadow-sm">
+          <img
+            src="SW_LOGO_2COL.png"
+            alt="Smurfit Westrock"
+            class="h-7 w-auto object-contain"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';"
+          />
+          <span style="display:none" class="text-xs font-extrabold tracking-tight text-slate-900">Smurfit Westrock</span>
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-white leading-tight">Bitácora de Paros</h1>
+          <p class="text-xs text-slate-400">Registro operativo en planta</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="statusBadge" class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          Online (Listo)
+        </span>
+        <button id="btnLogout" type="button" class="px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-300 hover:bg-slate-800">
+          Salir
+        </button>
+        <button
+          id="btnSyncPending"
+          type="button"
+          class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-white flex items-center gap-1.5 transition"
+        >
+          <span>Sincronizar Pendientes</span>
+          <span id="pendingCount" class="px-1.5 py-0.5 rounded-full bg-white/20 text-[11px] leading-none">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="max-w-5xl mx-auto px-4 flex gap-2 border-t border-slate-800/80 pt-2 pb-2">
+      <button type="button" data-tab="register" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold bg-blue-600 text-white transition">
+        Registrar Paro
+      </button>
+      <button type="button" data-tab="history" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-slate-300 hover:bg-slate-800 transition">
+        Historial
+      </button>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="max-w-5xl mx-auto px-4 py-5 pb-16">
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-sm px-4 py-3 rounded-xl shadow-xl border text-sm font-medium"></div>
+
+    <!-- TAB 1: REGISTRAR PARO -->
+    <section id="tab-register">
+      <form id="paroForm" class="space-y-5" novalidate>
+        <!-- SECCIÓN 1: EQUIPO / UBICACIÓN -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-blue-400 uppercase tracking-wider">1. Equipo / Ubicación</h2>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label for="seccion" class="block text-xs font-medium text-slate-300 mb-1">Sección *</label>
+              <select id="seccion" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"></select>
+            </div>
+            <div>
+              <label for="maquina" class="block text-xs font-medium text-slate-300 mb-1">Máquina *</label>
+              <select id="maquina" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"></select>
+            </div>
+            <div>
+              <label for="parte" class="block text-xs font-medium text-slate-300 mb-1">Parte *</label>
+              <select id="parte" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECCIÓN 2: PERSONAL Y DOCUMENTACIÓN DE SEGURIDAD -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-blue-400 uppercase tracking-wider">2. Personal y Documentación de Seguridad</h2>
+            <button type="button" id="btnAddPersonal" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-blue-300 transition">
+              + Agregar personal
+            </button>
+          </div>
+
+          <div id="personalContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <!-- Se generan 4 espacios por defecto en JS -->
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-slate-800">
+            <div>
+              <label for="folioArt" class="block text-xs font-semibold text-amber-300 mb-1">Folio ART (Obligatorio) *</label>
+              <input id="folioArt" type="text" required placeholder="Ej: 234344-4" class="w-full bg-slate-800 border border-amber-500/60 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label for="permisoTrabajo" class="block text-xs font-medium text-slate-300 mb-1">Permiso de Trabajo</label>
+              <input id="permisoTrabajo" type="text" placeholder="N° permiso (si aplica)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="responsable" class="block text-xs font-medium text-slate-300 mb-1">Responsable</label>
+              <input id="responsable" type="text" placeholder="Nombre responsable" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- SECCIÓN 3: TIEMPOS Y TURNO -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <h2 class="text-sm font-bold text-blue-400 uppercase tracking-wider">3. Tiempos y Turno</h2>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label for="turno" class="block text-xs font-medium text-slate-300 mb-1">Turno *</label>
+              <select id="turno" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                <option value="Mañana">Mañana</option>
+                <option value="Tarde">Tarde</option>
+                <option value="Noche">Noche</option>
+              </select>
+            </div>
+            <div>
+              <label for="horaLlamado" class="block text-xs font-medium text-slate-300 mb-1">Hora de Llamado *</label>
+              <input id="horaLlamado" type="time" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="horaInicio" class="block text-xs font-medium text-slate-300 mb-1">Hora de Inicio *</label>
+              <input id="horaInicio" type="time" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="horaTermino" class="block text-xs font-medium text-slate-300 mb-1">Hora de Término *</label>
+              <input id="horaTermino" type="time" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Tiempo de Intervención (Auto)</label>
+              <div id="tiempoIntervencionDisplay" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-bold text-emerald-400">
+                0 min (00:00)
+              </div>
+            </div>
+            <div>
+              <label for="tiempoBodega" class="block text-xs font-medium text-slate-300 mb-1">Tiempo insumido en Bodega (min)</label>
+              <input id="tiempoBodega" type="number" min="0" value="0" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-800">
+            <div>
+              <label for="descripcion" class="block text-xs font-medium text-slate-300 mb-1">Descripción de la Falla *</label>
+              <textarea id="descripcion" rows="3" required placeholder="Describe la falla detectada..." class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"></textarea>
+            </div>
+            <div>
+              <label for="resolucion" class="block text-xs font-medium text-slate-300 mb-1">Qué se hizo / Resolución *</label>
+              <textarea id="resolucion" rows="3" required placeholder="Describe la acción correctiva realizada..." class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECCIÓN 4: CHECKLIST DE ENTREGA Y RECEPCIÓN -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <h2 class="text-sm font-bold text-blue-400 uppercase tracking-wider">4. Checklist de Entrega y Recepción</h2>
+
+          <div class="space-y-3">
+            <!-- Punto 1 -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+              <span class="text-sm text-slate-200">1. Zona de intervención limpia (paños, herramientas, elementos varios). *</span>
+              <div class="flex items-center gap-4 shrink-0">
+                <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+                  <input type="radio" name="chkLimpieza" value="Sí" class="accent-emerald-500" /> Sí
+                </label>
+                <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+                  <input type="radio" name="chkLimpieza" value="No" class="accent-rose-500" /> No
+                </label>
+              </div>
+            </div>
+
+            <!-- Punto 2 -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+              <span class="text-sm text-slate-200">2. Zona de intervención sin restos de lubricantes o grasas. *</span>
+              <div class="flex items-center gap-4 shrink-0">
+                <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+                  <input type="radio" name="chkSinLubricantes" value="Sí" class="accent-emerald-500" /> Sí
+                </label>
+                <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+                  <input type="radio" name="chkSinLubricantes" value="No" class="accent-rose-500" /> No
+                </label>
+              </div>
+            </div>
+
+            <!-- Punto 3 -->
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 space-y-2">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span class="text-sm text-slate-200">3. Área intervenida operativa para funcionamiento (¿quedó pendiente algo?). *</span>
+                <div class="flex items-center gap-4 shrink-0">
+                  <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+                    <input type="radio" name="chkOperativa" value="Sí" class="accent-amber-500" /> Sí
+                  </label>
+                  <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+                    <input type="radio" name="chkOperativa" value="No" class="accent-emerald-500" /> No
+                  </label>
+                </div>
+              </div>
+              <div id="pendienteWrapper" class="hidden pt-1">
+                <input id="pendienteDetalle" type="text" placeholder="Especifica qué quedó pendiente..." class="w-full bg-slate-800 border border-amber-500/60 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
+              </div>
+            </div>
+
+            <!-- Punto 4 -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+              <span class="text-sm text-slate-200">4. Retiro de bloqueos y restablecimiento de energías (eléctrica, neumática, hidráulica). *</span>
+              <div class="flex items-center gap-4 shrink-0">
+                <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+                  <input type="radio" name="chkRetiroBloqueos" value="Sí" class="accent-emerald-500" /> Sí
+                </label>
+                <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+                  <input type="radio" name="chkRetiroBloqueos" value="No" class="accent-rose-500" /> No
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-800">
+            <div>
+              <label for="recepcion" class="block text-xs font-medium text-slate-300 mb-1">Recibí Conforme *</label>
+              <select id="recepcion" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                <option value="">-- Seleccionar --</option>
+                <option value="Sí">Sí</option>
+                <option value="No">No</option>
+              </select>
+            </div>
+            <div>
+              <label for="operador" class="block text-xs font-medium text-slate-300 mb-1">Nombre del Operador *</label>
+              <input id="operador" type="text" required placeholder="Nombre completo" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="rutOperador" class="block text-xs font-medium text-slate-300 mb-1">RUT del Operador *</label>
+              <input id="rutOperador" type="text" required placeholder="Ej: 12.345.678-9" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+
+          <!-- Firma -->
+          <div class="space-y-2 pt-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-medium text-slate-300">Firma del Operador</label>
+              <button type="button" id="btnClearFirma" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300">
+                Limpiar firma
+              </button>
+            </div>
+            <div class="rounded-xl overflow-hidden border border-slate-600 bg-white">
+              <canvas id="firmaCanvas" class="w-full h-36 block touch-none cursor-crosshair bg-white"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button type="submit" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg transition">
+            Guardar Registro
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- TAB 2: HISTORIAL -->
+    <section id="tab-history" class="hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-blue-400 uppercase tracking-wider">Visor de Turnos (Sheets)</h2>
+          <button type="button" id="btnRefreshHistory" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 font-medium">
+            Actualizar
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-950/70 text-xs uppercase text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="px-4 py-2.5 whitespace-nowrap">Turno</th>
+                <th class="px-4 py-2.5 whitespace-nowrap">Sección</th>
+                <th class="px-4 py-2.5 whitespace-nowrap">Máquina</th>
+                <th class="px-4 py-2.5">Descripción de Falla</th>
+              </tr>
+            </thead>
+            <tbody id="historyList" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <datalist id="personalDatalist"></datalist>
+
+  <script>
+    const WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxHP4W0Ir4jHNPd1SaagAmGaYuAFQlgCD2gboTcPxs6v4i_OAvNJmnNsPZ93K8VV2Sh/exec';
+    const STORAGE_KEY_ARBOL = 'bitacora_arbol_v1';
+    const STORAGE_KEY_PERSONAL = 'bitacora_personal_v1';
+    const STORAGE_KEY_REGISTROS = 'bitacora_registros_v1';
+    const STORAGE_KEY_HIST = 'bitacora_historial_sheets_v1';
+
+    const ARBOL_INICIAL = [
+      { seccion: 'Conversion', maquina: '514', parte: 'Cargador Automatico' },
+      { seccion: 'Conversion', maquina: '514', parte: 'Introductor' },
+      { seccion: 'Conversion', maquina: '514', parte: 'Flexo 1' }
+    ];
+
+    const state = {
+      arbol: JSON.parse(localStorage.getItem(STORAGE_KEY_ARBOL) || 'null') || ARBOL_INICIAL,
+      personalList: JSON.parse(localStorage.getItem(STORAGE_KEY_PERSONAL) || '[]'),
+      registros: JSON.parse(localStorage.getItem(STORAGE_KEY_REGISTROS) || '[]'),
+      historialSheets: JSON.parse(localStorage.getItem(STORAGE_KEY_HIST) || '[]'),
+      isSyncing: false
+    };
+
+    // ---- Sesión ----
+    const STORAGE_KEY_SESION = 'bitacora_sesion_v1';
+    let sesion = JSON.parse(localStorage.getItem(STORAGE_KEY_SESION) || 'null');
+    let pendienteCambio = null; // sesión con contraseña temporal
+    const $ = id => document.getElementById(id);
+
+    function mostrarLogin(mensaje = '') {
+      $('loginScreen').classList.remove('hidden');
+      $('loginForm').classList.remove('hidden');
+      $('passForm').classList.add('hidden');
+      $('loginError').textContent = mensaje;
+    }
+
+    function cerrarSesion(mensaje) {
+      sesion = null;
+      localStorage.removeItem(STORAGE_KEY_SESION);
+      mostrarLogin(mensaje);
+    }
+
+    async function enviar(body) {
+      const res = await fetch(WEBAPP_URL, { method: 'POST', body: JSON.stringify(body) });
+      return res.json();
+    }
+
+    // Llamadas con sesión
+    async function api(body) {
+      if (!sesion) return { ok: false, error: 'Inicia sesión' };
+      const data = await enviar({ ...body, token: sesion.token });
+      if (data.error === 'SESION') cerrarSesion('Tu sesión venció. Ingresa de nuevo.');
+      return data;
+    }
+
+    function entrar(data) {
+      sesion = { token: data.token, nombre: data.nombre, rol: data.rol };
+      localStorage.setItem(STORAGE_KEY_SESION, JSON.stringify(sesion));
+      $('loginForm').reset();
+      $('passForm').reset();
+      $('loginScreen').classList.add('hidden');
+      updateOnlineStatus();
+      setTimeout(resizeFirmaCanvas, 50);
+    }
+
+    async function procesar(form, accion) {
+      const boton = form.querySelector('button');
+      boton.disabled = true;
+      $('loginError').textContent = '';
+      try {
+        await accion();
+      } catch (err) {
+        $('loginError').textContent = 'No se pudo conectar. Revisa tu internet.';
+      } finally {
+        boton.disabled = false;
+      }
+    }
+
+    $('loginForm').addEventListener('submit', e => {
+      e.preventDefault();
+      procesar(e.target, async () => {
+        const data = await enviar({ action: 'login', usuario: $('loginUser').value, clave: $('loginPass').value });
+        if (!data.ok) return $('loginError').textContent = data.error;
+        if (!data.debeCambiarClave) return entrar(data);
+        pendienteCambio = data;
+        $('loginForm').classList.add('hidden');
+        $('passForm').classList.remove('hidden');
+      });
+    });
+
+    $('passForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if ($('newPass').value !== $('newPass2').value) {
+        return $('loginError').textContent = 'Las contraseñas no coinciden.';
+      }
+      procesar(e.target, async () => {
+        const data = await enviar({ action: 'cambiarClave', token: pendienteCambio.token, clave: $('newPass').value });
+        if (data.ok) return entrar(data);
+        if (data.error === 'SESION') return mostrarLogin('Ingresa de nuevo con la contraseña temporal.');
+        $('loginError').textContent = data.error;
+      });
+    });
+
+    $('btnLogout').addEventListener('click', () => cerrarSesion(''));
+
+    const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+    // Toast helper
+    function showToast(msg, type = 'ok') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'fixed bottom-4 right-4 z-50 max-w-sm px-4 py-3 rounded-xl shadow-xl border text-sm font-medium ' +
+        (type === 'warn'
+          ? 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+          : 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200');
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 3500);
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold transition ' +
+            (b.dataset.tab === target ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800');
+        });
+        document.getElementById('tab-register').classList.toggle('hidden', target !== 'register');
+        document.getElementById('tab-history').classList.toggle('hidden', target !== 'history');
+        if (target === 'history') {
+          renderHistory();
+          fetchHistorialSheets();
+        } else {
+          setTimeout(resizeFirmaCanvas, 50);
+        }
+      });
+    });
+
+    // Status online/offline
+    function setStatusBadge(texto, mode) {
+      const badge = document.getElementById('statusBadge');
+      badge.textContent = texto;
+      badge.className = mode === 'online'
+        ? 'px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+        : 'px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+    }
+
+    function updateOnlineStatus() {
+      if (navigator.onLine) {
+        setStatusBadge('Online (Listo)', 'online');
+        fetchCatalogosAuto();
+        fetchHistorialSheets();
+      } else {
+        setStatusBadge('Offline (Local)', 'offline');
+      }
+    }
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+
+    // Descarga automática de Árbol y Personal
+    async function fetchCatalogosAuto() {
+      if (!navigator.onLine) return;
+      try {
+        const data = await api({ action: 'getCatalogos' });
+        if (data.ok) {
+          if (Array.isArray(data.arbol) && data.arbol.length) {
+            state.arbol = data.arbol;
+            localStorage.setItem(STORAGE_KEY_ARBOL, JSON.stringify(data.arbol));
+            populateCascada();
+          }
+          if (Array.isArray(data.personal)) {
+            state.personalList = data.personal;
+            localStorage.setItem(STORAGE_KEY_PERSONAL, JSON.stringify(data.personal));
+            updatePersonalDatalist();
+          }
+          setStatusBadge('Conectado a Sheets', 'online');
+        }
+      } catch (err) {
+        console.warn('Sin conexión con catálogos:', err);
+      }
+    }
+
+    // Cascada Sección -> Máquina -> Parte
+    const selSeccion = document.getElementById('seccion');
+    const selMaquina = document.getElementById('maquina');
+    const selParte = document.getElementById('parte');
+
+    function populateCascada() {
+      const secciones = [...new Set(state.arbol.map(i => i.seccion))];
+      selSeccion.innerHTML = secciones.map(s => `<option value="${s}">${s}</option>`).join('');
+      populateMaquinas();
+    }
+    function populateMaquinas() {
+      const s = selSeccion.value;
+      const maquinas = [...new Set(state.arbol.filter(i => i.seccion === s).map(i => i.maquina))];
+      selMaquina.innerHTML = maquinas.map(m => `<option value="${m}">${m}</option>`).join('');
+      populatePartes();
+    }
+    function populatePartes() {
+      const s = selSeccion.value;
+      const m = selMaquina.value;
+      const partes = [...new Set(state.arbol.filter(i => i.seccion === s && i.maquina === m).map(i => i.parte))];
+      selParte.innerHTML = partes.map(p => `<option value="${p}">${p}</option>`).join('');
+    }
+    selSeccion.addEventListener('change', populateMaquinas);
+    selMaquina.addEventListener('change', populatePartes);
+
+    // Personal (4 espacios + agregar más)
+    const personalContainer = document.getElementById('personalContainer');
+    function updatePersonalDatalist() {
+      document.getElementById('personalDatalist').innerHTML =
+        state.personalList.map(p => `<option value="${p}"></option>`).join('');
+    }
+    function addPersonalSlot(index) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.setAttribute('list', 'personalDatalist');
+      input.placeholder = `Personal ${index}`;
+      input.className = 'personal-input w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500';
+      personalContainer.appendChild(input);
+    }
+    function resetPersonalSlots() {
+      personalContainer.innerHTML = '';
+      for (let i = 1; i <= 4; i++) addPersonalSlot(i);
+    }
+    document.getElementById('btnAddPersonal').addEventListener('click', () => {
+      const count = personalContainer.querySelectorAll('.personal-input').length + 1;
+      addPersonalSlot(count);
+    });
+    resetPersonalSlots();
+
+    // Cálculo de tiempos (error si Término < Inicio)
+    const horaInicioEl = document.getElementById('horaInicio');
+    const horaTerminoEl = document.getElementById('horaTermino');
+    const tiempoDisplay = document.getElementById('tiempoIntervencionDisplay');
+
+    function parseMinutes(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return null;
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function calcularIntervencion() {
+      const ini = parseMinutes(horaInicioEl.value);
+      const ter = parseMinutes(horaTerminoEl.value);
+      if (ini === null || ter === null) {
+        tiempoDisplay.textContent = '0 min (00:00)';
+        tiempoDisplay.className = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-bold text-slate-400';
+        return 0;
+      }
+      const diff = ter - ini;
+      if (diff < 0) {
+        tiempoDisplay.textContent = 'Hora inválida (Término < Inicio)';
+        tiempoDisplay.className = 'w-full bg-rose-950/60 border border-rose-500/60 rounded-lg px-3 py-2 text-sm font-bold text-rose-300';
+        return -1;
+      }
+      const hh = String(Math.floor(diff / 60)).padStart(2, '0');
+      const mm = String(diff % 60).padStart(2, '0');
+      tiempoDisplay.textContent = `${diff} min (${hh}:${mm})`;
+      tiempoDisplay.className = 'w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm font-bold text-emerald-400';
+      return diff;
+    }
+    horaInicioEl.addEventListener('change', calcularIntervencion);
+    horaTerminoEl.addEventListener('change', calcularIntervencion);
+
+    // Checklist: mostrar detalle si quedó algo pendiente
+    document.querySelectorAll('input[name="chkOperativa"]').forEach(radio => {
+      radio.addEventListener('change', () => {
+        const show = document.querySelector('input[name="chkOperativa"]:checked')?.value === 'Sí';
+        document.getElementById('pendienteWrapper').classList.toggle('hidden', !show);
+        if (!show) document.getElementById('pendienteDetalle').value = '';
+      });
+    });
+
+    // Firma táctil / mouse (fondo blanco + trazo negro)
+    const firmaCanvas = document.getElementById('firmaCanvas');
+    const firmaCtx = firmaCanvas.getContext('2d');
+    let dibujando = false;
+    let tieneFirma = false;
+
+    function clearFirmaCanvas() {
+      firmaCtx.fillStyle = '#ffffff';
+      firmaCtx.fillRect(0, 0, firmaCanvas.width, firmaCanvas.height);
+      firmaCtx.strokeStyle = '#0f172a';
+      firmaCtx.lineWidth = 2.5;
+      firmaCtx.lineCap = 'round';
+      firmaCtx.lineJoin = 'round';
+      tieneFirma = false;
+    }
+
+    function resizeFirmaCanvas() {
+      const rect = firmaCanvas.getBoundingClientRect();
+      if (!rect.width) return;
+      firmaCanvas.width = rect.width;
+      firmaCanvas.height = rect.height;
+      clearFirmaCanvas();
+    }
+
+    function getCanvasPos(e) {
+      const rect = firmaCanvas.getBoundingClientRect();
+      const point = e.touches ? e.touches[0] : e;
+      return { x: point.clientX - rect.left, y: point.clientY - rect.top };
+    }
+
+    firmaCanvas.addEventListener('pointerdown', e => {
+      dibujando = true;
+      tieneFirma = true;
+      const { x, y } = getCanvasPos(e);
+      firmaCtx.beginPath();
+      firmaCtx.moveTo(x, y);
+    });
+    firmaCanvas.addEventListener('pointermove', e => {
+      if (!dibujando) return;
+      const { x, y } = getCanvasPos(e);
+      firmaCtx.lineTo(x, y);
+      firmaCtx.stroke();
+    });
+    window.addEventListener('pointerup', () => { dibujando = false; });
+    document.getElementById('btnClearFirma').addEventListener('click', clearFirmaCanvas);
+
+    // Validación y formato de RUT chileno (Módulo 11)
+    function limpiarRut(rut) {
+      return String(rut || '').replace(/[^0-9kK]/g, '').toUpperCase();
+    }
+    function validarRutChileno(rut) {
+      const clean = limpiarRut(rut);
+      if (clean.length < 2) return false;
+      const cuerpo = clean.slice(0, -1);
+      const dvIngresado = clean.slice(-1);
+      if (!/^\d+$/.test(cuerpo) || parseInt(cuerpo, 10) < 1000000) return false;
+      let suma = 0;
+      let multiplo = 2;
+      for (let i = cuerpo.length - 1; i >= 0; i--) {
+        suma += parseInt(cuerpo[i], 10) * multiplo;
+        multiplo = multiplo === 7 ? 2 : multiplo + 1;
+      }
+      const res = 11 - (suma % 11);
+      const dvEsperado = res === 11 ? '0' : res === 10 ? 'K' : String(res);
+      return dvIngresado === dvEsperado;
+    }
+    function formatearRut(rut) {
+      const clean = limpiarRut(rut);
+      if (clean.length < 2) return rut;
+      const cuerpo = clean.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      const dv = clean.slice(-1);
+      return `${cuerpo}-${dv}`;
+    }
+
+    const rutInput = document.getElementById('rutOperador');
+    rutInput.addEventListener('blur', () => {
+      const val = rutInput.value.trim();
+      if (!val) {
+        rutInput.className = 'w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white';
+        return;
+      }
+      if (validarRutChileno(val)) {
+        rutInput.value = formatearRut(val);
+        rutInput.className = 'w-full bg-slate-800 border border-emerald-500 rounded-lg px-3 py-2 text-sm text-white';
+      } else {
+        rutInput.className = 'w-full bg-slate-800 border border-rose-500 rounded-lg px-3 py-2 text-sm text-white';
+      }
+    });
+
+    // Badge de pendientes
+    function updatePendingBadge() {
+      const n = state.registros.filter(r => !r.sincronizado).length;
+      document.getElementById('pendingCount').textContent = n;
+    }
+
+    // Guardar Registro
+    document.getElementById('paroForm').addEventListener('submit', e => {
+      e.preventDefault();
+
+      const folioArt = document.getElementById('folioArt').value.trim();
+      if (!folioArt) {
+        document.getElementById('folioArt').focus();
+        return showToast('El Folio ART es obligatorio.', 'warn');
+      }
+
+      const tiempoIntervencionMin = calcularIntervencion();
+      if (tiempoIntervencionMin < 0) {
+        horaTerminoEl.focus();
+        return showToast('La hora de término no puede ser menor a la de inicio.', 'warn');
+      }
+
+      const chkLimpieza = document.querySelector('input[name="chkLimpieza"]:checked')?.value;
+      const chkSinLubricantes = document.querySelector('input[name="chkSinLubricantes"]:checked')?.value;
+      const chkOperativa = document.querySelector('input[name="chkOperativa"]:checked')?.value;
+      const chkRetiroBloqueos = document.querySelector('input[name="chkRetiroBloqueos"]:checked')?.value;
+
+      if (!chkLimpieza || !chkSinLubricantes || !chkOperativa || !chkRetiroBloqueos) {
+        return showToast('Debes responder los 4 puntos críticos del checklist (Sí/No).', 'warn');
+      }
+
+      const pendienteDetalle = document.getElementById('pendienteDetalle').value.trim();
+      if (chkOperativa === 'Sí' && !pendienteDetalle) {
+        document.getElementById('pendienteDetalle').focus();
+        return showToast('Especifica qué quedó pendiente en el punto 3 del checklist.', 'warn');
+      }
+
+      const recepcion = document.getElementById('recepcion').value;
+      if (!recepcion) {
+        document.getElementById('recepcion').focus();
+        return showToast('Selecciona Sí o No en Recibí Conforme.', 'warn');
+      }
+
+      const rutRaw = rutInput.value.trim();
+      if (!validarRutChileno(rutRaw)) {
+        rutInput.focus();
+        rutInput.className = 'w-full bg-slate-800 border border-rose-500 rounded-lg px-3 py-2 text-sm text-white';
+        return showToast('RUT del operador inválido. Verifica el número y dígito verificador.', 'warn');
+      }
+
+      const personal = [...document.querySelectorAll('.personal-input')]
+        .map(el => el.value.trim())
+        .filter(Boolean);
+
+      const nuevo = {
+        id: 'P-' + Date.now(),
+        creadoEn: new Date().toISOString(),
+        turno: document.getElementById('turno').value,
+        seccion: selSeccion.value,
+        maquina: selMaquina.value,
+        parte: selParte.value,
+        personal,
+        responsable: document.getElementById('responsable').value.trim(),
+        operador: document.getElementById('operador').value.trim(),
+        rutOperador: formatearRut(rutRaw),
+        recepcion,
+        folioArt,
+        permisoTrabajo: document.getElementById('permisoTrabajo').value.trim(),
+        descripcion: document.getElementById('descripcion').value.trim(),
+        resolucion: document.getElementById('resolucion').value.trim(),
+        horaLlamado: document.getElementById('horaLlamado').value,
+        horaInicio: horaInicioEl.value,
+        horaTermino: horaTerminoEl.value,
+        tiempoIntervencionMin,
+        tiempoBodegaMin: Number(document.getElementById('tiempoBodega').value || 0),
+        checklist: {
+          limpieza: chkLimpieza,
+          sinLubricantes: chkSinLubricantes,
+          operativa: chkOperativa,
+          pendienteDetalle,
+          retiroBloqueos: chkRetiroBloqueos
+        },
+        firmaOperador: tieneFirma ? firmaCanvas.toDataURL('image/png') : '',
+        sincronizado: false
+      };
+
+      state.registros.unshift(nuevo);
+      localStorage.setItem(STORAGE_KEY_REGISTROS, JSON.stringify(state.registros));
+      updatePendingBadge();
+
+      document.getElementById('paroForm').reset();
+      document.getElementById('pendienteWrapper').classList.add('hidden');
+      resetPersonalSlots();
+      populateCascada();
+      calcularIntervencion();
+      clearFirmaCanvas();
+      showToast('Registro guardado localmente. Listo para sincronizar.');
+    });
+
+    // Sincronizar Pendientes (anti doble clic)
+    document.getElementById('btnSyncPending').addEventListener('click', async () => {
+      if (state.isSyncing) return;
+      const pendientes = state.registros.filter(r => !r.sincronizado);
+      if (!pendientes.length) return showToast('No hay registros pendientes por sincronizar.');
+      if (!navigator.onLine) return showToast('Sin conexión a internet.', 'warn');
+
+      const btn = document.getElementById('btnSyncPending');
+      state.isSyncing = true;
+      btn.disabled = true;
+
+      try {
+        const data = await api({ action: 'saveParos', registros: pendientes });
+        if (data.ok) {
+          const ids = new Set(pendientes.map(p => p.id));
+          state.registros = state.registros.map(r => ids.has(r.id) ? { ...r, sincronizado: true } : r);
+          localStorage.setItem(STORAGE_KEY_REGISTROS, JSON.stringify(state.registros));
+          updatePendingBadge();
+          fetchHistorialSheets();
+          showToast(`Sincronizados ${pendientes.length} registro(s) con Google Sheets.`);
+        } else {
+          showToast('Error al sincronizar: ' + (data.error || 'Desconocido'), 'warn');
+        }
+      } catch (err) {
+        showToast('No se pudo conectar con Google Apps Script.', 'warn');
+      } finally {
+        state.isSyncing = false;
+        btn.disabled = false;
+      }
+    });
+
+    // Historial (visor rápido desde Google Sheets con respaldo local)
+    async function fetchHistorialSheets() {
+      if (!navigator.onLine) return;
+      try {
+        const data = await api({ action: 'getHistorial' });
+        if (data.ok && Array.isArray(data.historial)) {
+          state.historialSheets = data.historial;
+          localStorage.setItem(STORAGE_KEY_HIST, JSON.stringify(data.historial));
+          renderHistory();
+        }
+      } catch (err) {
+        console.warn('No se pudo cargar el historial desde Sheets:', err);
+      }
+    }
+
+    document.getElementById('btnRefreshHistory').addEventListener('click', async () => {
+      await fetchHistorialSheets();
+      showToast('Visor actualizado desde Sheets.');
+    });
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      const items = state.historialSheets.length ? state.historialSheets : state.registros;
+      if (!items.length) {
+        list.innerHTML = '<tr><td colspan="4" class="text-center text-sm text-slate-400 py-8">Sin registros para mostrar.</td></tr>';
+        return;
+      }
+      list.innerHTML = items.map(r => `
+        <tr class="hover:bg-slate-800/40 transition">
+          <td class="px-4 py-3 whitespace-nowrap text-slate-200 font-medium">${esc(r.turno || '-')}</td>
+          <td class="px-4 py-3 whitespace-nowrap text-slate-300">${esc(r.seccion || '-')}</td>
+          <td class="px-4 py-3 whitespace-nowrap text-white font-semibold">${esc(r.maquina || '-')}</td>
+          <td class="px-4 py-3 text-slate-300">${esc(r.descripcion || '-')}</td>
+        </tr>
+      `).join('');
+    }
+
+    // Init
+    if (sesion) $('loginScreen').classList.add('hidden');
+    populateCascada();
+    updatePersonalDatalist();
+    updatePendingBadge();
+    updateOnlineStatus();
+    renderHistory();
+    setTimeout(resizeFirmaCanvas, 100);
+  </script>
+</body>
+</html>
