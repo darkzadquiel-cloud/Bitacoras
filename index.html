@@ -866,7 +866,12 @@
         if (data.ok) {
           enviado = true;
           const ids = new Set(pendientes.map(p => p.id));
-          state.registros = state.registros.map(r => ids.has(r.id) ? { ...r, sincronizado: true } : r);
+          // Libera espacio: a lo enviado se le quita la firma y solo se conservan los últimos 30
+          let enviados = 0;
+          state.registros = state.registros
+            .map(r => ids.has(r.id) ? { ...r, sincronizado: true } : r)
+            .filter(r => !r.sincronizado || ++enviados <= 30)
+            .map(r => r.sincronizado ? { ...r, firmaOperador: '' } : r);
           localStorage.setItem(STORAGE_KEY_REGISTROS, JSON.stringify(state.registros));
           updatePendingBadge();
           fetchHistorialSheets();
